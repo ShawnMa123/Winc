@@ -934,16 +934,13 @@ impl App {
 
     /// 返回当前是否按住 ⌥（Windows 与 Linux 上为 Alt）键。
     pub(in crate::app) fn alt_held(&self) -> bool {
-        if self.pointer.modifiers.alt_key() {
-            return true;
-        }
         #[cfg(target_os = "macos")]
         {
-            crate::macos::option_pressed()
+            self.pointer.modifiers.alt_key() || crate::macos::option_pressed()
         }
         #[cfg(not(target_os = "macos"))]
         {
-            false
+            self.pointer.modifiers.alt_key()
         }
     }
 

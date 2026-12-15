@@ -1306,13 +1306,15 @@ impl Builder<'_> {
         self.ranges.shrink_to_fit();
         let mut lines = Vec::with_capacity(self.root.len());
         let (mut line, mut counted) = (0, 0);
-        for i in 0..self.root.len() {
+        let starts = self.ranges[..main]
+            .iter()
+            .map(|r| r.start)
+            .chain(std::iter::repeat_n(
+                source.len(),
+                self.root.len().saturating_sub(main),
+            ));
+        for at in starts {
             // 脚注没有记起点：算在末尾。起点不会往回走，取不小于上一个的值。
-            let at = if i < main {
-                self.ranges[i].start
-            } else {
-                source.len()
-            };
             let at = at.max(counted);
             line += memchr::memchr_iter(b'\n', &source.as_bytes()[counted..at]).count();
             counted = at;
