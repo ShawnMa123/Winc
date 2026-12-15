@@ -11,9 +11,8 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 use winc_editor::Document;
-use winc_editor::http::{self, Request, Response, SendError};
+use winc_editor::http::{self, Response, SendError};
 use winc_editor::panes::{Axis, PaneId};
-use winc_editor::shell::Cancel;
 use winc_i18n::t;
 
 use super::*;
@@ -50,8 +49,6 @@ struct Running {
     line: usize,
     /// 响应标签页的标题。
     title: String,
-    /// 取消入口。
-    cancel: Cancel,
     /// 后台线程送回结果的通道。
     receive: mpsc::Receiver<Result<Response, SendError>>,
 }
@@ -133,7 +130,7 @@ impl App {
         Some(found)
     }
 
-    /// 发送当前文档第 `line` 行（为 `None` 时是光标所在行）所在的请求，返回是否已处理。
+    /// 离线精简版禁止发送 `.http` 网络请求，直接提示并返回。
     ///
     /// 当前文档不是 `.http` 请求文件时返回 `false`，快捷键留给其他命令。
     pub(in crate::app) fn send_http_request(&mut self, line: Option<usize>) -> bool {
@@ -145,52 +142,11 @@ impl App {
             .text()
             .rope()
             .and_then(|rope| http::request_at(rope, line));
-        let Some(request) = request else {
+        if request.is_none() {
             self.flash(t!("editor-http-no-request"));
             return true;
-        };
-        let doc_id = doc.id;
-        // 再发送正在发送的请求即取消它。
-        let same = |r: &Running| r.doc == doc_id && r.line == request.line;
-        if let Some(running) = self.http.running.take_if(|r| same(r)) {
-            running.cancel.cancel();
-            self.flash(t!("editor-http-cancelled"));
-            return true;
         }
-        if let Some(name) = undefined_variable(&request) {
-            let message = t!("editor-http-undefined-variable", name = name);
-            self.notify(NoticeKind::Error, message);
-            return true;
-        }
-        if let Some(running) = self.http.running.take() {
-            running.cancel.cancel();
-        }
-        self.http.finished = None;
-        let line = request.line;
-        let title = t!(
-            "editor-http-response-title",
-            request = format!("{} {}", request.method, request.url)
-        );
-        let cancel = Cancel::default();
-        let (send, receive) = mpsc::channel();
-        let proxy = self.link.proxy.clone();
-        let stop = cancel.clone();
-        std::thread::spawn(move || {
-            let result = http::send(&request, crate::web::curl(), &stop);
-            if send.send(result).is_ok()
-                && let Some(proxy) = proxy
-            {
-                let _ = proxy.send_event(UserEvent::HttpDone);
-            }
-        });
-        self.http.running = Some(Running {
-            doc: doc_id,
-            line,
-            title,
-            cancel,
-            receive,
-        });
-        self.clear_flash();
+        self.notify(NoticeKind::Error, "离线版已禁用 HTTP 网络请求");
         true
     }
 
@@ -308,20 +264,6 @@ fn is_request_file(doc: &Document) -> bool {
     doc.title.is_none() && doc.highlighter.language().id == "http"
 }
 
-/// 请求中第一个没有定义的变量的名字；都已定义时返回 `None`。
-fn undefined_variable(request: &Request) -> Option<String> {
-    let parts = [request.url.as_str(), request.body.as_str()];
-    let headers = request
-        .headers
-        .iter()
-        .flat_map(|(n, v)| [n.as_str(), v.as_str()]);
-    parts.into_iter().chain(headers).find_map(|text| {
-        let open = text.find("{{")?;
-        let close = text[open..].find("}}")?;
-        Some(text[open + 2..open + close].trim().to_owned())
-    })
-}
-
 /// 响应标签页的内容：状态行、响应头、空行和正文；正文不是 UTF-8 时只注明长度。
 fn response_text(response: &Response) -> String {
     let mut out = response.status_line.clone();
@@ -365,8 +307,7 @@ pub(crate) fn send_error(error: &SendError) -> String {
         SendError::Invalid => crate::web::Failure::Invalid.message(),
         SendError::Cancelled => String::new(),
         SendError::Curl { code, stderr } => {
-            let proxied = winc_editor::proxy::configured(&crate::web::curl());
-            crate::web::Failure::from_curl(*code, stderr, proxied).message()
+            crate::web::Failure::from_curl(*code, stderr, false).message()
         }
     }
 }

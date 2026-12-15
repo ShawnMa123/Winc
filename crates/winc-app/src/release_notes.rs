@@ -10,15 +10,10 @@ use winc_i18n::Locale;
 #[cfg(test)]
 mod tests;
 
-/// 更新日志所在的地址，其后接语言对应的文件名。
-const NOTES: &str = "https://winc.si/releases/notes/";
-
-/// 请求更新日志的等待上限（秒），与请求 appcast 的上限相同：两者是同一站点上大小相近的文件。
-const TIMEOUT: u64 = 15;
-
 /// 更新日志的长度上限（字节），1 MiB。
 ///
 /// 站点只保留最近若干版，正常的日志为数十 KB；超过上限的应答不是更新日志，不显示。
+#[allow(dead_code)]
 const MAX_LENGTH: usize = 1 << 20;
 
 /// 要显示的版本范围。
@@ -30,16 +25,6 @@ pub enum Scope {
     /// 更新之后：比上次运行的版本新、且不比当前版本新的各版；上次运行的版本没有记录时只有
     /// 当前版本。
     Since(Option<String>),
-}
-
-/// 返回语言 `locale` 的更新日志的地址。
-pub(crate) fn url(locale: Locale) -> String {
-    let file = match locale {
-        // 站点暂无繁体中文的更新日志，沿用简体中文的。
-        Locale::ZhCn | Locale::ZhHant => "zh-cn.md",
-        Locale::EnUs => "en.md",
-    };
-    format!("{NOTES}{file}")
 }
 
 /// 返回语言 `locale` 的下载页地址：不由应用自己更新的安装从这里取得新版本。
@@ -59,15 +44,9 @@ pub(crate) fn page(locale: Locale) -> &'static str {
     }
 }
 
-/// 取回语言 `locale` 的更新日志，返回其中 `scope` 范围内各版的 Markdown；`missing` 见
-/// [`select`]。
-///
-/// 等待网络应答，在后台线程调用。请求失败、应答超过 [`MAX_LENGTH`] 或内容不是更新日志时返回
-/// `None`。
-pub(crate) fn load(locale: Locale, scope: &Scope, missing: &str) -> Option<String> {
-    let bytes = crate::web::fetch(&url(locale), TIMEOUT, Some(MAX_LENGTH as u64)).ok()?;
-    let text = std::str::from_utf8(&bytes).ok()?;
-    select(text, scope, winc_version::VERSION, missing)
+/// 离线精简版不联网请求更新日志，始终返回 `None`。
+pub(crate) fn load(_locale: Locale, _scope: &Scope, _missing: &str) -> Option<String> {
+    None
 }
 
 /// 返回更新日志 `text` 中 `scope` 范围内各版的 Markdown，`current` 是当前版本。
@@ -75,6 +54,7 @@ pub(crate) fn load(locale: Locale, scope: &Scope, missing: &str) -> Option<Strin
 /// 范围内没有任何一版时（日志尚未包含当前版本）返回全部版本，并在最前面加一段 `missing`
 /// 说明这一点。`text` 超过 [`MAX_LENGTH`]、第一个非空行不是版本标题，或没有任何一版时返回
 /// `None`。
+#[allow(dead_code)]
 pub(crate) fn select(text: &str, scope: &Scope, current: &str, missing: &str) -> Option<String> {
     if text.len() > MAX_LENGTH {
         return None;

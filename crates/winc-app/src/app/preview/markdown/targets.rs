@@ -11,18 +11,6 @@ use crate::app::preview::images::system_glyphs;
 /// 网址图片的下载缓存目录，文件名为网址的哈希。
 const REMOTE_CACHE: &str = "winc-markdown-images";
 
-/// 下载一张图片的最长等待时间（秒），传给 `curl` 的 `--max-time`。
-const REMOTE_TIMEOUT: &str = "20";
-
-/// 单张图片的最大下载大小（字节，20 MB），传给 `curl` 的 `--max-filesize`。
-const REMOTE_MAX: &str = "20000000";
-
-/// 下载一张图片时最多跟随的重定向次数，传给 `curl` 的 `--max-redirs`。
-///
-/// 图片托管服务通常经一到两次重定向到达内容分发的地址；取 5 次留出余量，并限制一个地址能
-/// 引出的请求数。
-const REMOTE_REDIRECTS: &str = "5";
-
 /// `url` 是否为需要联网的地址。
 pub(super) fn is_remote(url: &str) -> bool {
     let lower = url.get(..8).unwrap_or(url).to_ascii_lowercase();
@@ -70,96 +58,9 @@ pub(super) fn load_data_image(url: &str) -> Result<Picture, String> {
     image::load_bytes(&bytes)
 }
 
-/// 缓存图片的最长未使用时间（30 天），超过时删除。
-pub(in crate::app) const CACHE_AGE: std::time::Duration =
-    std::time::Duration::from_secs(30 * 24 * 3600);
-
-/// 缓存目录占用的磁盘上限（字节），200 MB。
-const CACHE_MAX: u64 = 200 * 1024 * 1024;
-
-/// 把 `url` 下载到 `path`。
-///
-/// 已下载过时只更新修改时间（清理缓存时据此判断最久未使用的文件）。先写入同目录的临时
-/// 文件，下载完成后再改名，中途失败不会留下不完整的文件。每次启动后首次下载前清理一次缓存
-/// （[`clean_cache`]）。
-#[allow(clippy::disallowed_methods, reason = "只访问本机：图片缓存在本机")]
-pub(super) fn download(url: &str, path: &Path) -> Result<(), String> {
-    let dir = path
-        .parent()
-        .ok_or(t!("preview-markdown-cache-folder-invalid"))?;
-    static CLEANED: std::sync::Once = std::sync::Once::new();
-    CLEANED.call_once(|| clean_cache(dir, std::time::SystemTime::now()));
-    if path.is_file() {
-        if let Ok(file) = std::fs::File::options().write(true).open(path) {
-            let _ = file.set_modified(std::time::SystemTime::now());
-        }
-        return Ok(());
-    }
-    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    let part = path.with_extension(format!("part{}", std::process::id()));
-    let mut command = crate::web::curl();
-    command
-        .args(["-fsSL", "--proto", "=http,https"])
-        .args(["--max-redirs", REMOTE_REDIRECTS])
-        .args(["--max-time", REMOTE_TIMEOUT])
-        .args(["--max-filesize", REMOTE_MAX, "-o"])
-        .arg(&part)
-        .arg(url)
-        .stdin(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null());
-    let status = command.status().map_err(|e| e.to_string())?;
-    if !status.success() {
-        let _ = std::fs::remove_file(&part);
-        return Err(t!("preview-markdown-download-failed").to_owned());
-    }
-    winc_config::files::replace_file(&part, path).map_err(|e| e.to_string())
-}
-
-/// 删除 `dir` 中超过 [`CACHE_AGE`] 未使用的图片，以及超过一小时未下载完成的临时文件；
-/// 剩余文件超过 [`CACHE_MAX`] 时从最久未使用的开始删除。
-#[allow(clippy::disallowed_methods, reason = "只访问本机：图片缓存在本机")]
-pub(in crate::app) fn clean_cache(dir: &Path, now: std::time::SystemTime) {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return;
-    };
-    let mut kept = Vec::new();
-    for entry in entries.flatten() {
-        let Ok(meta) = entry.metadata() else { continue };
-        if !meta.is_file() {
-            continue;
-        }
-        let path = entry.path();
-        let age = meta
-            .modified()
-            .ok()
-            .and_then(|t| now.duration_since(t).ok())
-            .unwrap_or_default();
-        let partial = path
-            .extension()
-            .and_then(|e| e.to_str())
-            .is_some_and(|e| e.starts_with("part"));
-        let stale = if partial {
-            age > std::time::Duration::from_secs(3600)
-        } else {
-            age > CACHE_AGE
-        };
-        if stale {
-            let _ = std::fs::remove_file(&path);
-        } else if !partial {
-            kept.push((age, meta.len(), path));
-        }
-    }
-    let mut total: u64 = kept.iter().map(|k| k.1).sum();
-    // 最久未使用的排在前面。
-    kept.sort_by_key(|k| std::cmp::Reverse(k.0));
-    for (_, len, path) in kept {
-        if total <= CACHE_MAX {
-            break;
-        }
-        if std::fs::remove_file(&path).is_ok() {
-            total -= len;
-        }
-    }
+/// 离线精简版禁止下载外链图片，始终返回失败。
+pub(super) fn download(_url: &str, _path: &Path) -> Result<(), String> {
+    Err(t!("preview-markdown-download-failed").to_owned())
 }
 
 /// 读取下载的图片：内容为 SVG（徽章多为 SVG）时按 SVG 读取，否则按位图读取。

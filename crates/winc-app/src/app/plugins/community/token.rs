@@ -5,10 +5,7 @@
 //! 以及已登录的 GitHub CLI（`gh auth token`），取第一个找到的。查找只在发出请求的后台线程中
 //! 进行，结果缓存到本次运行结束或令牌设置改变为止。令牌只用于社区插件列表的接口请求，不传给插件。
 
-use std::io::{BufRead, Read};
-use std::process::Stdio;
 use std::sync::{Mutex, PoisonError};
-use std::time::{Duration, Instant};
 
 use super::*;
 use crate::app::plugins::secrets::{DOTS, SecretState, SecretsDone, note_secret_change};
@@ -16,12 +13,6 @@ use crate::credentials;
 
 /// 读取令牌的环境变量，按先后顺序。
 const ENV_NAMES: [&str; 2] = ["GH_TOKEN", "GITHUB_TOKEN"];
-
-/// 等待 `gh auth token` 结束的上限。
-const GH_TIMEOUT: Duration = Duration::from_secs(3);
-
-/// `gh auth token` 结束后等待读完输出的最短时间。
-const GH_OUTPUT_GRACE: Duration = Duration::from_millis(200);
 
 /// 令牌的长度上限（字节）。
 const MAX_TOKEN_BYTES: usize = 1024;
@@ -118,47 +109,9 @@ fn forget_cached() {
     cache.generation += 1;
 }
 
-/// 运行 `gh auth token` 读取 GitHub CLI 已登录账号的令牌。
-///
-/// 不在终端中询问，不检查新版本。没有安装、没有登录、以失败结束或超过 [`GH_TIMEOUT`] 时返回
-/// `None`，超时的进程被结束。
+/// 离线精简版不调用外部 GitHub CLI，始终返回 `None`。
 fn gh_auth_token() -> Option<String> {
-    let mut command = crate::web::command("gh");
-    command
-        .args(["auth", "token", "--hostname", "github.com"])
-        .env("GH_PROMPT_DISABLED", "1")
-        .env("GH_NO_UPDATE_NOTIFIER", "1")
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null());
-    let mut child = command.spawn().ok()?;
-    let stdout = child.stdout.take()?;
-    // 另起线程读输出的第一行，即令牌：输出超过管道的容量时，进程等不到有人读就不会结束。
-    let (send, output) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
-        let mut bytes = Vec::new();
-        let mut line = std::io::BufReader::new(stdout).take(MAX_TOKEN_BYTES as u64 + 2);
-        let _ = send.send(line.read_until(b'\n', &mut bytes).map(|_| bytes));
-    });
-    let deadline = Instant::now() + GH_TIMEOUT;
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break status,
-            Ok(None) if Instant::now() < deadline => {
-                std::thread::sleep(Duration::from_millis(20));
-            }
-            _ => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return None;
-            }
-        }
-    };
-    // `gh` 启动的子进程可能继承输出管道，在 `gh` 结束后仍不关闭：没有读到完整的一行时，读取
-    // 同样以时限为止，读取线程留到管道关闭时自行结束。
-    let wait = deadline.saturating_duration_since(Instant::now());
-    let output = output.recv_timeout(wait.max(GH_OUTPUT_GRACE)).ok()?.ok()?;
-    status.success().then(|| String::from_utf8(output).ok())?
+    None
 }
 
 impl App {

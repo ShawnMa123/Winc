@@ -1,10 +1,11 @@
 //! 重新启动 Winc：按正常流程退出全部窗口，进程结束后再次启动程序。
 //!
-//! 启动时恢复上次的目录、标签和未保存的内容（设置中关掉「恢复上次的会话」时显示开始页），
-//! 与退出后手动打开相同。新进程由一个等待本进程结束的子进程启动：本进程仍在运行时启动的
-//! 实例会把自己交给本进程（单实例，见 `instance`），随即随本进程一起退出。
+//! 离线精简版在 Windows 平台禁用通过 PowerShell 子进程等待重启，避免触发企业终端防护告警；
+//! 退出后由用户手动重新启动 `winc.exe`。
 
+#[cfg(unix)]
 use std::path::PathBuf;
+#[cfg(unix)]
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -33,6 +34,7 @@ pub fn after_exit() {
 
 /// 要再次启动的程序：macOS 上为应用包（经 `open` 启动，系统按应用处理激活和权限），以 AppImage
 /// 运行时为 AppImage 文件，其余为当前的可执行文件。
+#[cfg(unix)]
 fn program() -> std::io::Result<PathBuf> {
     #[cfg(target_os = "macos")]
     if let Some(bundle) = crate::macos::install::bundle_path() {
@@ -69,22 +71,11 @@ fn spawn_waiter() -> std::io::Result<()> {
         .map(drop)
 }
 
-/// 启动等待本进程结束后运行 [`program`] 的子进程；参数经命令行或环境变量传递，不拼接进脚本。
+/// Windows 离线精简版禁用通过 PowerShell 拉起重启等待进程，由用户退出后手动重新启动 `winc.exe`。
 #[cfg(windows)]
 fn spawn_waiter() -> std::io::Result<()> {
-    use std::os::windows::process::CommandExt;
-    // 以 `-Command` 传入，不受执行策略限制（同更新程序，见 `updates::installer`）。
-    let script = "Wait-Process -Id $env:WINC_RESTART_PARENT -ErrorAction SilentlyContinue; \
-                  Start-Process -FilePath $env:WINC_RESTART_PROGRAM";
-    Command::new("powershell.exe")
-        .args(["-NoProfile", "-NonInteractive", "-Command", script])
-        .env("WINC_RESTART_PARENT", std::process::id().to_string())
-        .env("WINC_RESTART_PROGRAM", program()?)
-        // `CREATE_NO_WINDOW`：不弹出控制台窗口。
-        .creation_flags(0x0800_0000)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .map(drop)
+    Err(std::io::Error::new(
+        std::io::ErrorKind::Unsupported,
+        "offline build disables powershell relaunch",
+    ))
 }

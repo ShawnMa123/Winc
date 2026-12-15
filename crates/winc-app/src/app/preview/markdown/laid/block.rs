@@ -96,7 +96,8 @@ pub(super) fn with_cx<R>(
     }));
     let p = &*app.palette;
     let doc = app.editor.active().and_then(|d| d.path.clone());
-    let remote = app.config.markdown_remote_images != Some(false);
+    // 离线精简版彻底禁止加载外链图片。
+    let remote = false;
     // 插件的说明标签没有路径：本地图片只在插件目录之内解析，网址的图片照常处理。
     let root = app.plugin_doc_root();
     let image_path = |url: &str| {

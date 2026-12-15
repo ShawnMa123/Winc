@@ -296,6 +296,7 @@ pub enum UserEvent {
     /// 后台格式化已有结果。
     Formatted,
     /// 后台发送的 `.http` 请求已有结果。
+    #[allow(dead_code)]
     HttpDone,
     /// 提示框中回答了是否允许运行项目自带的格式化工具。
     ToolChoice(Box<ToolAnswer>),

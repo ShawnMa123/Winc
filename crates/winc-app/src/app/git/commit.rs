@@ -734,6 +734,7 @@ enum Outcome {
     /// `None`）。
     IndexText(PathBuf, PathBuf, u64, Option<String>),
     /// 生成的编号和结果。失败时带有原因，以及是否提示证书设置。
+    #[allow(dead_code)]
     Generated(u64, Result<String, (String, bool)>),
     /// 提交历史读取完成。
     History(history::HistoryOutcome),
