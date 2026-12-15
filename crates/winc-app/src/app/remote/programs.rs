@@ -10,7 +10,6 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use sha2::{Digest, Sha256};
 use winc_backend::remote::Program;
 use winc_i18n::t;
 
@@ -77,10 +76,7 @@ fn parse_manifest(text: &str) -> Vec<Listed> {
 
 /// 返回内容 `bytes` 的 SHA-256，小写十六进制。
 fn sha256(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    winc_core::hash::sha256_hex(bytes)
 }
 
 /// `name` 是否为「系统-架构」的写法（如 `Linux-x86_64`）：目录中名字相近的其他文件不算
