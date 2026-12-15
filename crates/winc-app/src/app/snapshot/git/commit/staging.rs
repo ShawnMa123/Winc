@@ -141,7 +141,7 @@ fn only_the_staged_lines_are_committed() {
     }
     let mut app = app_with(&dir, false);
     app.git.commit.set_staging(true);
-    app.settings_toggle(Setting::GitModule);
+    enable_git(&mut app);
     if git_unusable(&app) {
         return;
     }

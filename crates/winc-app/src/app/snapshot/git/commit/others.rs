@@ -16,7 +16,7 @@ pub(super) fn two_repositories(name: &str, dark: bool) -> Option<(App, PathBuf, 
     }
     let mut app = app_with(&dir, dark);
     app.config.repository_scan_depth = Some(1);
-    app.settings_toggle(Setting::GitModule);
+    enable_git(&mut app);
     if git_unusable(&app) {
         return None;
     }

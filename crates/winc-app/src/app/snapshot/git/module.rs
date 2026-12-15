@@ -27,7 +27,7 @@ fn the_log_follows_the_repository_and_file_histories_stay() {
     }
     let mut app = app_with(&dir, false);
     app.config.repository_scan_depth = Some(1);
-    app.settings_toggle(Setting::GitModule);
+    enable_git(&mut app);
     if git_unusable(&app) {
         return;
     }
@@ -134,7 +134,7 @@ fn shoot_themes() {
             } else {
                 winit::window::Theme::Light
             });
-            app.settings_toggle(Setting::GitModule);
+            enable_git(&mut app);
             app.run_action(Action::ShowCommit);
             app.edit_field(|f| f.insert("缓存记下没命中的次数"));
             let main = app.editor.root().unwrap().join("src/main.rs");
@@ -221,7 +221,7 @@ fn nested_repositories(name: &str) -> Option<(App, PathBuf)> {
         }
     }
     let mut app = app_with(&dir, false);
-    app.settings_toggle(Setting::GitModule);
+    enable_git(&mut app);
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
     while app.git.repositories.len() < 3 && std::time::Instant::now() < deadline {
         app.poll_git();

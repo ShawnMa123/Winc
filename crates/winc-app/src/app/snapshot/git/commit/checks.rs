@@ -32,7 +32,7 @@ fn commit_only_the_checked_lines() {
         return;
     }
     let mut app = app_with(&dir, false);
-    app.settings_toggle(Setting::GitModule);
+    enable_git(&mut app);
     if git_unusable(&app) {
         return;
     }
@@ -100,7 +100,7 @@ fn line_checks_keep_their_state_until_the_change_is_edited() {
         return;
     }
     let mut app = app_with(&dir, false);
-    app.settings_toggle(Setting::GitModule);
+    enable_git(&mut app);
     if git_unusable(&app) {
         return;
     }
@@ -165,7 +165,7 @@ fn deletions_staged_in_the_terminal_commit() {
     git_in(&dir, &["rm", "-q", "src/config.rs"]);
     git_in(&dir, &["rm", "-q", "--cached", "Cargo.toml"]);
     let mut app = app_with(&dir, false);
-    app.settings_toggle(Setting::GitModule);
+    enable_git(&mut app);
     if git_unusable(&app) {
         return;
     }

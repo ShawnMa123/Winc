@@ -20,7 +20,7 @@ fn shoot_git_diff() {
             return;
         }
         let mut app = app_with(&dir.join("src/main.rs"), dark);
-        app.settings_toggle(Setting::GitModule);
+        enable_git(&mut app);
         // 在开头再添加两行且不保存：三种改动（新增、修改、删除）都有。
         app.run(winc_editor::Command::Insert(
             "use std::fs;\nuse std::io;\n".into(),

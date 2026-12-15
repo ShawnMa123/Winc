@@ -604,9 +604,9 @@ impl GitState {
 }
 
 impl App {
-    /// Git 模块是否已开启。
+    /// Git 模块是否已开启（离线精简版默认开启，用户仍可在配置中显式关闭）。
     pub(crate) fn git_enabled(&self) -> bool {
-        self.config.git_enabled.unwrap_or(false)
+        self.config.git_enabled.unwrap_or(true)
     }
 
     /// 在打开的目录下查找仓库的层数（`git.repositoryScanDepth`）。

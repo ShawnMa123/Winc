@@ -15,7 +15,7 @@ fn repo_at(dir: &Path) -> Option<PathBuf> {
 fn open_shallow(dir: &Path) -> Option<App> {
     let mut app = app_with(dir, false);
     app.config.repository_scan_depth = Some(1);
-    app.settings_toggle(Setting::GitModule);
+    enable_git(&mut app);
     if git_unusable(&app) {
         return None;
     }

@@ -17,6 +17,7 @@ pub enum Delivery {
 }
 
 /// 离线版不启用应用内更新，始终返回 `false`。
+#[allow(dead_code)]
 pub fn start(
     _found: impl Fn(Option<String>) + Send + Sync + 'static,
     _state: impl Fn(UpdateState) + Send + Sync + 'static,

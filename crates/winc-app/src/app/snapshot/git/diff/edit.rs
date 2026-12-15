@@ -13,7 +13,7 @@ fn the_inline_layout_can_be_toggled_and_edits_only_new_lines() {
     std::fs::remove_file(dir.join("src/new.rs")).unwrap();
     let main = winc_editor::canonical_path(&dir.join("src/main.rs"));
     let mut app = app_with(&main, false);
-    app.settings_toggle(Setting::GitModule);
+    enable_git(&mut app);
     if git_unusable(&app) {
         return;
     }

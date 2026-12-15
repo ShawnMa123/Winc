@@ -430,9 +430,18 @@ fn git_app_in(name: &str, long: bool, dark: bool) -> Option<(App, PathBuf)> {
     open_git_app(&dir, dark)
 }
 
+/// 确保 Git 模块处于开启状态，并按当前配置刷新仓库。
+pub(super) fn enable_git(app: &mut App) {
+    if app.git_enabled() {
+        app.git_folder_changed();
+    } else {
+        app.settings_toggle(Setting::GitModule);
+    }
+}
+
 fn open_git_app(dir: &Path, dark: bool) -> Option<(App, PathBuf)> {
     let mut app = app_with(dir, dark);
-    app.settings_toggle(Setting::GitModule);
+    enable_git(&mut app);
     if git_unusable(&app) {
         return None;
     }
