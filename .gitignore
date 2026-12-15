@@ -1,4 +1,5 @@
 /target/
+/dist/
 samples/
 .DS_Store
 release/out/

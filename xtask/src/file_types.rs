@@ -37,6 +37,11 @@ fn nsis_retired_types() -> Vec<String> {
 
 #[test]
 fn types_windows_runs_on_double_click_are_never_registered() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    if !root.join("release/windows/installer.nsi").is_file() {
+        // 离线便携版已移除 `release/` 安装包脚本目录，无需核对 NSIS 文件关联表。
+        return;
+    }
     // 回归：注册了 BAT、CMD 后，Windows 双击这类文件时改为询问用哪个程序打开，脚本不再运行。
     // 这些类型的默认操作是运行：列进「打开方式」会使双击时改为询问。
     let runnable = [

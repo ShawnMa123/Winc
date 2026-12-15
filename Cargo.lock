@@ -3649,6 +3649,7 @@ version = "0.0.0"
 dependencies = [
  "png",
  "winc-config",
+ "winc-core",
  "winc-preview",
  "winc-syntax",
  "winc-version",

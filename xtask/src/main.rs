@@ -25,6 +25,10 @@
 //! cargo xtask vim-fixtures     用本机的 vim 9.1 执行 Vim 模式的对照用例，写入录制文件
 //!     [--check] [--full]        --check 只比较不写入；--full 把全部组合录制到 target 下
 //!     [--vim 路径]              默认使用 /usr/bin/vim
+//! cargo xtask portable         离线合规审计、构建 release 单主程序并组装 dist/winc-portable/
+//!     [--audit-only]            只执行离线合规与 Cargo.lock 审计，不编译
+//!     [--offline]               向 cargo build 透传 --offline
+//!     [--target 三元组]          指定交叉编译目标
 //! ```
 
 use std::path::{Path, PathBuf};
@@ -38,6 +42,7 @@ mod feed;
 #[cfg(test)]
 mod file_types;
 mod icons;
+mod portable;
 mod samples;
 mod server;
 mod sparkle;
@@ -75,6 +80,7 @@ fn main() -> ExitCode {
         Some("tidy") => dev::tidy().map(|()| true),
         Some("vim-fixtures") => vim::fixtures(&args[1..]),
         Some("syntax") => syntax::run(&args[1..]),
+        Some("portable") => portable::run(&args[1..]),
         Some("bench") => {
             // 至少测一次，否则没有样本可排序、无法取出中位数。
             let runs = args
@@ -86,7 +92,7 @@ fn main() -> ExitCode {
         }
         _ => {
             eprintln!(
-                "用法：cargo xtask samples | bench [次数] | app [--target 目标] [--no-build] | icons 目录 | server [目标…] | sparkle | linux-appcast 目录 地址 AppImage… | windows-appcast 目录 地址 安装包… | dmg [--app 路径] [--output 路径] | test [--all] [--base 提交] [-- 参数] | tidy | vim-fixtures [--check] [--full] [--vim 路径]"
+                "用法：cargo xtask samples | bench [次数] | portable [--audit-only] [--offline] [--target 目标] | app [--target 目标] [--no-build] | icons 目录 | server [目标…] | sparkle | linux-appcast 目录 地址 AppImage… | windows-appcast 目录 地址 安装包… | dmg [--app 路径] [--output 路径] | test [--all] [--base 提交] [-- 参数] | tidy | vim-fixtures [--check] [--full] [--vim 路径]"
             );
             return ExitCode::from(2);
         }
