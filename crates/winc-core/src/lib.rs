@@ -3,7 +3,7 @@
 //! 所有位置都是 `char` 偏移，行号从 0 起。文本通过 [`Lines`] 只读访问，编辑通过
 //! [`EditBuffer`](text::EditBuffer) 应用，一次用户操作产生一个 [`Transaction`]，由 [`History`]
 //! 记录成一个撤销单元。换行只认 LF、CRLF、CR 三种（[`LineEnding`]）。[`graph`] 与 [`hash`]
-//! 分别提供提交图和 FNV-1a 哈希，与文本内容无关。
+//! 分别提供提交图和无依赖哈希（FNV-1a 与 SHA-256），与文本内容无关。
 
 pub mod diff;
 mod editing;
