@@ -14,7 +14,6 @@ winc-preview.workspace = true
 cpui-render.workspace = true
 winc-syntax.workspace = true
 winc-core.workspace = true
-icu_segmenter.workspace = true
 winc-i18n.workspace = true
 
 [lints]
